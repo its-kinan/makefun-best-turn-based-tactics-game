@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 fill=%27%23241c14%27/%3E%3Cpath d=%27M30 90 V10 L78 26 L30 44%27 fill=%27%23e8b64c%27/%3E%3C/svg%3E">
+<title>Ashen Banner — a turn-based tactics campaign</title>
+<style>
+  :root{
+    --ink:#f3e9d2; --ink-dim:#c9b896; --panel:#241c14; --panel2:#2e2418;
+    --line:#57452c; --gold:#e8b64c; --gold2:#c98f2d; --red:#d9534a;
+    --blue:#5aa7e8; --green:#7fc96b; --bg:#171208;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{background:radial-gradient(1200px 700px at 30% 0%, #33270f 0%, var(--bg) 60%);
+    color:var(--ink); font-family:Georgia,'Iowan Old Style','Times New Roman',serif;
+    min-height:100vh;}
+  #wrap{width:1280px; max-width:100vw; margin:0 auto; padding:10px 14px 14px;}
+  header{display:flex; align-items:baseline; gap:18px; padding:2px 4px 8px;}
+  header h1{font-size:30px; letter-spacing:3px; color:var(--gold);
+    text-shadow:0 2px 0 #000, 0 0 22px rgba(232,182,76,.35); font-variant:small-caps;}
+  header .sub{color:var(--ink-dim); font-style:italic; font-size:14px;}
+  header .spacer{flex:1;}
+  #seedbox{font-size:13px; color:var(--ink-dim);}
+  #seedbox b{color:var(--gold); font-family:ui-monospace,Menlo,monospace;}
+  main{display:flex; gap:12px; align-items:flex-start;}
+  #boardBox{position:relative; flex:0 0 auto; border:3px solid var(--line);
+    border-radius:10px; overflow:hidden; box-shadow:0 14px 44px rgba(0,0,0,.65), inset 0 0 0 1px #000;}
+  canvas{display:block; background:#3d5226;}
+  #banner{position:absolute; left:0; right:0; top:38%; text-align:center; pointer-events:none;
+    font-size:54px; letter-spacing:6px; font-variant:small-caps; color:var(--gold);
+    text-shadow:0 3px 0 #000,0 0 34px rgba(0,0,0,.8); opacity:0; transition:opacity .35s;}
+  #banner.show{opacity:1;}
+  aside{flex:1 1 auto; min-width:330px; display:flex; flex-direction:column; gap:8px;}
+  .card{background:linear-gradient(180deg,var(--panel2),var(--panel)); border:1px solid var(--line);
+    border-radius:10px; padding:8px 12px; box-shadow:0 8px 24px rgba(0,0,0,.45);}
+  .card h2{font-size:13px; letter-spacing:2.5px; text-transform:uppercase; color:var(--gold);
+    border-bottom:1px solid var(--line); padding-bottom:5px; margin-bottom:7px; font-weight:normal;}
+  #statusRow{display:flex; gap:10px; align-items:center; font-size:15px;}
+  #phasePill{padding:3px 12px; border-radius:999px; font-size:13px; letter-spacing:1.5px;
+    text-transform:uppercase; background:#2c4a72; color:#dceeff; border:1px solid #6fa8dc;}
+  #phasePill.enemy{background:#6e2620; color:#ffe0da; border-color:#c96a5e;}
+  #objective{color:var(--ink-dim); font-style:italic; font-size:14px; margin-top:4px;}
+  #unitPanel{min-height:118px;}
+  #unitPanel .uname{font-size:21px; color:var(--gold);}
+  #unitPanel .uclass{color:var(--ink-dim); font-style:italic; font-size:13px; margin-left:8px;}
+  .hpbar{height:12px; background:#120d07; border:1px solid var(--line); border-radius:6px;
+    overflow:hidden; margin:6px 0 4px;}
+  .hpbar>div{height:100%; background:linear-gradient(90deg,#5da24c,#8fd16f); transition:width .35s;}
+  .hpbar.low>div{background:linear-gradient(90deg,#b03a30,#e06a4a);}
+  .statgrid{display:grid; grid-template-columns:repeat(4,1fr); gap:4px 10px; font-size:13.5px; margin-top:5px;}
+  .statgrid span{color:var(--ink-dim);}
+  .statgrid b{color:var(--ink); font-weight:normal; float:right; font-family:ui-monospace,Menlo,monospace;}
+  #abilityLine{font-size:13.5px; color:#bcd7f5; margin-top:6px;}
+  #tileLine{font-size:13.5px; color:var(--ink-dim); margin-top:4px; font-style:italic;}
+  #preview{font-size:14.5px; min-height:22px; color:#ffd9a0;}
+  #actions{display:flex; flex-wrap:wrap; gap:7px;}
+  button{font-family:inherit; font-size:15px; cursor:pointer; color:var(--ink);
+    background:linear-gradient(180deg,#4a3a20,#352812); border:1px solid var(--gold2);
+    border-radius:8px; padding:8px 14px; letter-spacing:.4px;}
+  button:hover:not(:disabled){background:linear-gradient(180deg,#5d4826,#42321a); color:#fff3d6;}
+  button:disabled{opacity:.38; cursor:default;}
+  button.primary{background:linear-gradient(180deg,#a8791f,#7d5a12); color:#fff6dd; font-size:17px;
+    padding:10px 20px; border-color:var(--gold);}
+  button.toggled{outline:2px solid var(--red); color:#ffd9d2;}
+  #log{height:88px; overflow-y:auto; font-size:13.5px; line-height:1.45; color:var(--ink-dim);
+    scrollbar-width:thin;}
+  #log .good{color:#a8dd96;} #log .bad{color:#f0a49a;} #log .sys{color:var(--gold);}
+  .legend{display:grid; grid-template-columns:1fr 1fr; gap:3px 12px; font-size:13px; color:var(--ink-dim);}
+  .sw{display:inline-block; width:14px; height:14px; border-radius:3px; margin-right:7px;
+    vertical-align:-2px; border:1px solid rgba(0,0,0,.5);}
+  .keys{font-size:12.5px; color:var(--ink-dim); line-height:1.6;}
+  kbd{background:#120d07; border:1px solid var(--line); border-bottom-width:2px; border-radius:4px;
+    padding:0 5px; font-family:ui-monospace,Menlo,monospace; font-size:11.5px; color:var(--ink);}
+  /* overlays */
+  .overlay{position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+    background:rgba(10,7,3,.72); z-index:10;}
+  .overlay.hidden{display:none;}
+  .sheet{width:760px; max-width:94vw; max-height:94vh; overflow-y:auto; text-align:center;
+    background:linear-gradient(180deg,#2e2414,#1d160c); border:2px solid var(--gold2);
+    border-radius:16px; padding:30px 44px 34px; box-shadow:0 30px 80px rgba(0,0,0,.8);}
+  .sheet h1{font-size:58px; letter-spacing:7px; font-variant:small-caps; color:var(--gold);
+    text-shadow:0 3px 0 #000,0 0 40px rgba(232,182,76,.4);}
+  .sheet h2{font-size:40px; letter-spacing:4px; font-variant:small-caps; color:var(--gold);}
+  .sheet .tag{font-style:italic; color:var(--ink-dim); margin:6px 0 16px; font-size:16px;}
+  .sheet p{line-height:1.55; font-size:15.5px; color:var(--ink); margin:9px 0; text-align:left;}
+  .sheet .cols{display:grid; grid-template-columns:1fr 1fr; gap:6px 26px; text-align:left;
+    font-size:14.5px; line-height:1.5; margin:12px 0;}
+  .sheet .cols b{color:var(--gold); font-weight:normal;}
+  .sheet .btnrow{display:flex; gap:12px; justify-content:center; margin-top:20px; flex-wrap:wrap;}
+  .stars{font-size:52px; letter-spacing:14px; color:var(--gold); text-shadow:0 0 26px rgba(232,182,76,.55);}
+  .stars .off{color:#4a3d26; text-shadow:none;}
+  .roster{display:flex; gap:10px; justify-content:center; margin:14px 0 4px; flex-wrap:wrap;}
+  .roster .rc{width:158px; border:1px solid var(--line); border-radius:10px; padding:9px 8px;
+    background:rgba(0,0,0,.25); font-size:13px; line-height:1.45;}
+  .roster .rc b{color:var(--gold); font-size:15px; display:block;}
+  .roster .rc i{color:var(--ink-dim);}
+  @media (max-width:900px){ main{flex-direction:column;} #wrap{width:100%;} }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <header>
+    <h1>Ashen Banner</h1>
+    <span class="sub">four banners against the ash — a turn-based tactics campaign in three battles</span>
+    <span class="spacer"></span>
+    <span id="seedbox">seed <b id="seedVal">–</b></span>
+  </header>
+  <main>
+    <div id="boardBox">
+      <canvas id="board" width="768" height="640"></canvas>
+      <div id="banner"></div>
+    </div>
+    <aside>
+      <section class="card">
+        <div id="statusRow">
+          <span id="phasePill">Player phase</span>
+          <span id="roundVal">Battle 1 · Round 1</span>
+        </div>
+        <div id="objective">Rout every foe on the field.</div>
+      </section>
+      <section class="card" id="unitPanel">
+        <h2>Unit</h2>
+        <div id="unitBody">Select a blue unit to move. Click a red unit to see its reach.</div>
+        <div id="tileLine"></div>
+        <div id="preview"></div>
+      </section>
+      <section class="card">
+        <h2>Orders</h2>
+        <div id="actions">
+          <button id="btnAttack">⚔ Attack</button>
+          <button id="btnHeal">✚ Heal</button>
+          <button id="btnAbility">✦ Ability</button>
+          <button id="btnWait">Wait</button>
+          <button id="btnUndo">↩ Undo move</button>
+          <button id="btnThreat">☠ Threat</button>
+          <button id="btnEnd" class="primary">End turn ⏎</button>
+        </div>
+        <div id="actions" style="margin-top:7px">
+          <button id="btnHelp">? Help</button>
+          <button id="btnSound">♪ Sound on</button>
+          <button id="btnRestart">Restart battle</button>
+          <button id="btnNewSeed">New seed</button>
+        </div>
+      </section>
+      <section class="card">
+        <h2>Battle log</h2>
+        <div id="log"></div>
+      </section>
+      <section class="card">
+        <h2>Terrain</h2>
+        <div class="legend" id="legend"></div>
+        <div class="keys" style="margin-top:8px">
+          <kbd>Click</kbd> select · move · strike &nbsp; <kbd>Tab</kbd> next unit &nbsp;
+          <kbd>E</kbd> end turn &nbsp; <kbd>U</kbd> undo &nbsp; <kbd>T</kbd> threat<br>
+          <kbd>←↑↓→</kbd>/<kbd>WASD</kbd> cursor &nbsp; <kbd>Enter</kbd> confirm &nbsp;
+          <kbd>Esc</kbd> cancel &nbsp; <kbd>H</kbd> help &nbsp; <kbd>M</kbd> mute
+        </div>
+      </section>
+    </aside>
+  </main>
+</div>
+
+<div class="overlay" id="titleOverlay">
+  <div class="sheet">
+    <canvas id="titleArt" width="660" height="170"></canvas>
+    <h1>Ashen Banner</h1>
+    <div class="tag">The ash-king's raiders hold the ford, the grove and the old fort.
+      Four banner-bearers march to take them back — one careful turn at a time.</div>
+    <div class="roster" id="roster"></div>
+    <div class="cols">
+      <div><b>Move, then act.</b> Each unit moves once and strikes, uses its ability, or waits. Undo a move freely until you act.</div>
+      <div><b>Terrain matters.</b> Forest and hills blunt enemy aim; a fort is a wall of stone. Bows cannot fire point-blank.</div>
+      <div><b>Read the red.</b> Toggle <b>Threat</b> to see every tile the enemy can reach and strike next phase.</div>
+      <div><b>Three battles.</b> Win the ford and the grove to storm the fort. Survivors mend between battles; the fallen return at half strength.</div>
+    </div>
+    <p style="text-align:center" class="tag">Mouse or keyboard — <kbd>Tab</kbd> cycles units, <kbd>E</kbd> ends the turn.
+      Every battle is dealt from the seed in the corner; restart replays it exactly.</p>
+    <div class="btnrow">
+      <button class="primary" id="btnStart">Raise the banner ▸</button>
+      <button id="btnTitleSeed">New seed</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="helpOverlay">
+  <div class="sheet">
+    <h2>Field manual</h2>
+    <div class="cols">
+      <div><b>Your phase.</b> Click a blue unit: blue tiles are where it can move (forest and hills cost 2). Click a tile to move, then choose Attack, Ability or Wait — or click a foe in range directly.</div>
+      <div><b>Forecast.</b> Hovering a target shows damage, hit chance and any counterattack before you commit. <kbd>Esc</kbd> backs out at any point.</div>
+      <div><b>Abilities</b> cool down for a few rounds: Bram's Cleave hits every adjacent foe, Sella's Piercing Shot ignores cover, Odric's Ember Blast burns a 3×3 patch, Mira's Radiance mends nearby allies. Mira also heals one ally every turn.</div>
+      <div><b>Enemy phase.</b> Raiders hunt your weakest, archers keep their distance, acolytes mend their own, and the Ashen Warlord hits like a falling gate. Watch the red threat overlay.</div>
+      <div><b>Stars.</b> Finish all three battles: stars reward speed against each battle's par and keeping all four banners standing.</div>
+      <div><b>Keys.</b> <kbd>Tab</kbd> next unit · <kbd>E</kbd> end turn · <kbd>U</kbd> undo move · <kbd>T</kbd> threat · arrows/<kbd>WASD</kbd> + <kbd>Enter</kbd> play by keyboard · <kbd>M</kbd> mute.</div>
+    </div>
+    <div class="btnrow"><button class="primary" id="btnHelpClose">Back to battle</button></div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="endOverlay">
+  <div class="sheet">
+    <h2 id="endTitle">Victory</h2>
+    <div class="stars" id="endStars"></div>
+    <p id="endText" style="text-align:center"></p>
+    <div class="btnrow">
+      <button class="primary" id="btnAgain">Play again</button>
+      <button id="btnAgainSeed">New seed</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
